@@ -21,30 +21,31 @@ The schema Claude sees is read from the live database, so there are no table nam
 
 ## Run it
 
-You need Python 3.12+, [uv](https://docs.astral.sh/uv/), Docker, and an Anthropic API key.
+You need Docker, an Anthropic API key, and the Chinook sample SQL saved as `chinook.sql` in the repo root.
 
 ```bash
-# database
-docker run --name querypilot-db -d -p 5432:5432 \
-  -e POSTGRES_USER=querypilot -e POSTGRES_PASSWORD=change-me -e POSTGRES_DB=chinook \
-  pgvector/pgvector:pg16
-psql postgresql://querypilot:change-me@localhost:5432/chinook -f chinook.sql   # Chinook sample data
-psql postgresql://querypilot:change-me@localhost:5432/chinook -c "
-  CREATE ROLE querypilot_ro LOGIN PASSWORD 'change-me-too';
-  GRANT SELECT ON ALL TABLES IN SCHEMA public TO querypilot_ro;"
-
-# app
-cd backend
-cp .env.example .env     # fill in the three values
-uv sync
-uv run uvicorn app.main:app --reload
+cp .env.example .env     # set two database passwords and your API key
+docker compose up -d --build
 ```
 
-Docs are at http://localhost:8000/docs. Try it:
+That starts Postgres (loading Chinook and creating the read-only role on first boot) and the API on http://localhost:8000. Docs are at `/docs`. Try it:
 
 ```bash
 curl -X POST localhost:8000/ask -H 'content-type: application/json' \
   -d '{"question": "Which 3 artists have the most albums?"}'
+```
+
+`docker compose down -v` wipes the database; the next `up` reloads it from scratch.
+
+### Without Docker for the API
+
+Handy when editing code. Keep the database from compose running, then:
+
+```bash
+cd backend
+cp .env.example .env     # URLs point at localhost:5432; use the passwords from the root .env
+uv sync
+uv run uvicorn app.main:app --reload
 ```
 
 ## Endpoints
@@ -82,4 +83,4 @@ Integration tests use the real database with the model stubbed. They skip themse
 
 ## Known limits
 
-No auth. Rate-limit counters are per process, so they won't hold across multiple workers. No frontend or Dockerfile yet.
+No auth. Rate-limit counters are per process, so they won't hold across multiple workers. No frontend yet.

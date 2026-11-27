@@ -4,3 +4,7 @@ __pycache__/
 *.pyc
 chinook.sql
 .pytest_cache/
+# personal notes and generated docs, not part of the code
+LEARNINGS.md
+docs/
+test.java

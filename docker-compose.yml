@@ -1,0 +1,42 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: querypilot
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: chinook
+      RO_PASSWORD: ${RO_PASSWORD:?set RO_PASSWORD in .env}
+    ports:
+      - "${DB_HOST_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+      - type: bind
+        source: ./chinook.sql
+        target: /seed/chinook.sql
+        read_only: true
+        bind:
+          create_host_path: false   # missing file = clear error, not a silently empty database
+    healthcheck:
+      # -h 127.0.0.1 matters: during first-run init postgres listens on a unix socket only,
+      # so a socket-based check would report healthy before the real server is up
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql://querypilot:${POSTGRES_PASSWORD}@db:5432/chinook
+      DATABASE_URL_RO: postgresql://querypilot_ro:${RO_PASSWORD}@db:5432/chinook
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:?set ANTHROPIC_API_KEY in .env}
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  pgdata:
