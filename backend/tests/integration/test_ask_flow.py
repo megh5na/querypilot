@@ -59,3 +59,14 @@ async def test_schema_endpoint_serves_the_real_schema(api):
 
     assert response.status_code == 200
     assert 'Table "invoice_line"' in response.json()["schema"]
+
+
+@pytest.mark.parametrize("sql", [
+    "WITH d AS (DELETE FROM album RETURNING *) SELECT * FROM d",
+    "SELECT pg_terminate_backend(pid) FROM pg_stat_activity",
+    "SELECT * FROM track FETCH FIRST 3000 ROWS ONLY",
+])
+async def test_former_bypasses_are_rejected_before_the_database(api, mock_generate_sql, sql):
+    mock_generate_sql.return_value = sql
+
+    assert (await ask(api)).status_code == 422

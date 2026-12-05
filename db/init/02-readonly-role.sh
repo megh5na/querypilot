@@ -9,4 +9,7 @@ CREATE ROLE querypilot_ro LOGIN PASSWORD :'ro_password';
 GRANT CONNECT ON DATABASE :"dbname" TO querypilot_ro;
 GRANT USAGE ON SCHEMA public TO querypilot_ro;
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO querypilot_ro;
+-- every api request shares this role, and postgres lets a role signal its own sessions.
+-- without this, one request could kill another request's query.
+REVOKE EXECUTE ON FUNCTION pg_terminate_backend(integer, bigint), pg_cancel_backend(integer) FROM PUBLIC;
 SQL

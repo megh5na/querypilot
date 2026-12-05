@@ -75,3 +75,21 @@ async def test_close_pools_releases_and_resets_both_pools():
 
     assert session._pool is None
     assert session._ro_pool is None
+
+
+async def test_readonly_role_cannot_signal_other_sessions():
+    # asks about the privilege instead of trying it, so nothing gets killed if it's missing
+    pool = await session.get_readonly_pool()
+
+    for function in ("pg_terminate_backend(integer, bigint)", "pg_cancel_backend(integer)"):
+        allowed = await pool.fetchval("SELECT has_function_privilege($1::regprocedure, 'EXECUTE')", function)
+        assert not allowed, f"{function} is still executable: apply the REVOKE in db/init/02-readonly-role.sh"
+
+
+@pytest.mark.parametrize("sql, expected", [
+    ("SELECT 1 AS n UNION SELECT 2 ORDER BY n", [1, 2]),
+    ("WITH c AS (SELECT COUNT(*) AS n FROM album) SELECT n FROM c", [347]),
+    ("SELECT COUNT(*) AS n FROM album LIMIT 1", [347]),
+])
+async def test_set_operations_and_ctes_run(sql, expected):
+    assert [r["n"] for r in await run_query(sql)] == expected

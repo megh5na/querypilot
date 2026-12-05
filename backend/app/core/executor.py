@@ -13,7 +13,7 @@ class ResultTooLargeError(Exception): # raised when a query matches more rows th
 
 async def run_query(sql: str) -> list[dict]:
 
-    validate_sql(sql) # structural safety: parseable, single statement, SELECT only
+    validate_sql(sql) # structural safety: one read-only query, checked across the whole tree
     limited_sql = enforce_row_limit(sql) # resource safety: caps rows returned (see validator.py)
 
     pool = await get_readonly_pool() # get readonly database pool

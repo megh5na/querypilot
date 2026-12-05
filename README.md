@@ -12,7 +12,7 @@ POST /ask → rate limit → read schema → Claude writes SQL → validate → 
 
 The model's SQL is treated as untrusted input. Four independent checks sit between it and the data:
 
-1. **Parse check:** sqlglot must see exactly one `SELECT`. Anything else gets a 422.
+1. **Parse check:** sqlglot must see exactly one read-only query (`SELECT`, `WITH`, `UNION` and friends) with no writes, locks, server functions or system catalogs anywhere inside it. Anything else gets a 422.
 2. **Row cap:** queries are limited to 1000 rows. A bigger result gets a 413 instead of a silently truncated answer.
 3. **Read-only role:** the query runs as a Postgres user that can only `SELECT`.
 4. **Timeout:** 5 seconds per statement.
